@@ -34,34 +34,51 @@ canvas.port{max-width:380px;margin:0 auto}
 a.dl{display:block;text-align:center;background:#22252A;color:#fff;text-decoration:none;font-size:20px;font-weight:700;padding:17px;border-radius:12px}
 .result{background:#FFFDF7;border:2px solid #15803d;border-radius:12px;padding:14px;font-size:17px;line-height:1.65;display:grid;gap:8px}
 code{background:#FFF1DC;padding:1px 6px;border-radius:6px;font-family:inherit}
+#promptText{font-size:20px;min-height:96px;border:3px solid #F97316}
+#makeBtn{font-size:24px;padding:20px 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{width:auto;padding:10px 14px;font-size:15px;border-radius:999px;background:#FFF1DC}
+details{background:#fff;border:2px solid #c9bda6;border-radius:14px;padding:14px}
+summary{font-weight:700;font-size:18px;cursor:pointer}
+details section{border:none;padding:12px 0 0}
+.smallRow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.smallRow button{padding:11px 6px;font-size:16px}
 </style>
 </head>
 <body>
 <main>
 <header>
 <h1>🎬 Office University ভিডিও টুল</h1>
-<p>ফোনেই কার্টুন শিক্ষকসহ ক্লাসের ভিডিও বানান। ইন্টারনেট লাগবে না — সব এই পেজেই হয়।</p>
+<p>শুধু লিখে দিন কী ভিডিও চান — স্ক্রিপ্ট, দৃশ্য, কার্টুন শিক্ষক, সাবটাইটেল আর MP4, সব টুল নিজে বানিয়ে দেবে।</p>
 </header>
 
 <section>
-<label>১) ভিডিওর আকার বাছুন</label>
-<div class="row">
-<button id="btnLand" class="on">📺 ল্যান্ডস্কেপ<br><span class="mute" style="color:inherit">1920×1080 (YouTube)</span></button>
-<button id="btnPort">📱 পোর্ট্রেট<br><span class="mute" style="color:inherit">1080×1920 (Shorts)</span></button>
+<label for="promptText">কী ভিডিও বানাতে চান লিখুন</label>
+<textarea id="promptText" rows="3" placeholder="যেমন: Word-এ টেবিল বানানো শেখাও"></textarea>
+<div class="chips">
+<button class="chip" type="button">Word-এ টেবিল বানানো শেখাও</button>
+<button class="chip" type="button">Ctrl+C শর্টকাটের Shorts</button>
+<button class="chip" type="button">Excel-এ যোগ করার ফর্মুলা শেখাও</button>
+<button class="chip" type="button">PowerPoint-এ স্লাইড বানানো শেখাও</button>
 </div>
+<button id="makeBtn" class="main">🎬 ভিডিও বানান</button>
+<p class="mute">লেখায় “Shorts” বা “খাড়া” থাকলে খাড়া ভিডিও হবে, না হলে ল্যান্ডস্কেপ। ভয়েস ফাইল না দিলে ভিডিও শব্দ ছাড়া, সাবটাইটেলসহ হবে — ভয়েস দিতে চাইলে নিচে “আরও অপশন” খুলুন।</p>
 <canvas id="cv" width="1920" height="1080"></canvas>
-<div class="row">
-<button id="playBtn">▶ চালিয়ে দেখুন</button>
-<button id="exportBtn" class="main">⬇ ভিডিও বানান (MP4)</button>
+<div class="smallRow">
+<button id="btnLand" class="on">📺 ল্যান্ডস্কেপ</button>
+<button id="btnPort">📱 খাড়া (Shorts)</button>
 </div>
+<button id="playBtn">▶ চালিয়ে দেখুন</button>
 <button id="stopBtn" class="danger" style="display:none">⏹ থামান</button>
 <div class="barWrap" id="barWrap"><div id="bar"></div></div>
 <p id="status" role="status"></p>
 <div id="result"></div>
 </section>
 
+<details>
+<summary>আরও অপশন (দৃশ্য বদলানো, ভয়েস, ছবি)</summary>
 <section>
-<label for="scenesText">২) দৃশ্যের লেখা</label>
+<label for="scenesText">দৃশ্যের লেখা নিজে বদলাতে চাইলে</label>
 <p class="mute">প্রতি লাইনে এক দৃশ্য, এই ফরম্যাটে: <code>[ধরন] শিরোনাম | বড় লেখা | ক্যাপশন</code><br>
 ধরন: শিরোনাম (হাত নাড়া), ধাপ (বোর্ডে ইশারা), কুইজ (হাঁটা/ভাবনা), সংলাপ (মুখ নাড়া)। ধরন না লিখলে শিরোনাম ধরা হবে।</p>
 <textarea id="scenesText" rows="7">[শিরোনাম] আসসালামু আলাইকুম | সবাই কেমন আছো | Office University-তে সবাইকে স্বাগতম
@@ -84,14 +101,16 @@ code{background:#FFF1DC;padding:1px 6px;border-radius:6px;font-family:inherit}
 </section>
 
 <section>
-<label>৩) ভয়েস / মিউজিক (ইচ্ছা হলে)</label>
+<label>ভয়েস / মিউজিক (ইচ্ছা হলে)</label>
 <input type="file" id="audioFile" accept="audio/*">
 <p class="mute" id="audioInfo">অডিও দিলে মোট সময় অডিওর দৈর্ঘ্য অনুযায়ী দৃশ্যে ভাগ হবে, ক্যাপশন নিচে সাবটাইটেল হিসেবে দেখাবে। শেষে ৩ সেকেন্ডের এন্ড কার্ড যোগ হবে।</p>
 <button id="audioClear" class="small" style="display:none">অডিও বাদ দিন</button>
 <label>নিজের ছবি (ইচ্ছা হলে) — বোর্ডে দেখাবে</label>
 <input type="file" id="imgFile" accept="image/*">
 <button id="imgClear" class="small" style="display:none">ছবি বাদ দিন</button>
+<button id="exportBtn" class="main">⬇ এই দৃশ্য দিয়েই ভিডিও বানান (MP4)</button>
 </section>
+</details>
 
 <p class="mute">ভিডিও বানানোর সময় এই পেজ খোলা রাখুন, অন্য অ্যাপে যাবেন না। লম্বা ভিডিওতে কয়েক মিনিট লাগতে পারে — ফোন চার্জে রাখলে ভালো হয়।</p>
 </main>
@@ -637,6 +656,7 @@ function showResult(r,total,elapsed){
     "ফাইলের আকার: "+fmtSize(r.blob.size),
     "বানাতে সময় লেগেছে: "+bn(Math.round(elapsed))+" সেকেন্ড"
   ];
+  if(!audioBuf)lines.push("🔇 ভয়েস দেওয়া হয়নি বলে এই ভিডিওতে শব্দ নেই — সাবটাইটেল পড়ে বোঝা যাবে।");
   if(r.note)lines.push("⚠ "+r.note);
   div.innerHTML=lines.map(l=>"<div>"+l+"</div>").join("");
   const a=document.createElement("a");a.className="dl";
@@ -682,6 +702,135 @@ $("exportBtn").onclick=async()=>{
   $("exportBtn").disabled=false;$("playBtn").disabled=false;
   $("stopBtn").style.display="none";
   setTimeout(()=>{$("barWrap").style.display="none";$("bar").style.width="0%";},1500);
+};
+
+/* ---------- প্রম্পট থেকে A to Z: বিষয় বুঝে স্ক্রিপ্ট+দৃশ্য নিজে বানানো ---------- */
+const TOPICS=[
+{keys:["টেবিল","table"],title:"Word-এ টেবিল বানানো",scenes:[
+["step","আজকের ক্লাস","Word-এ টেবিল বানানো","আজ শিখব Microsoft Word-এ সুন্দর টেবিল বানানো"],
+["step","ধাপ ১","Insert মেনুতে যান","Word খুলে উপরের Insert মেনুতে ক্লিক করুন"],
+["step","ধাপ ২","Table বাটনে ক্লিক","Table বাটনে ক্লিক করলে ছোট ছক আসবে"],
+["step","ধাপ ৩","কলাম আর সারি বাছুন","মাউস টেনে কয়টা কলাম আর সারি লাগবে বাছুন"],
+["step","ধাপ ৪","লেখা বসান","প্রতিটা ঘরে ক্লিক করে নিজের লেখা লিখুন"],
+["quiz","কুইজ","টেবিল কোথা থেকে আসে?","Insert মেনু, নাকি Home মেনু — ভেবে বলো!"],
+["talk","মনে রাখুন","Insert → Table","এই দুই ক্লিকেই টেবিল তৈরি, প্রতিদিন অনুশীলন করুন"]]},
+{keys:["যোগ","sum","ফর্মুলা","formula"],title:"Excel-এ যোগ করার ফর্মুলা",scenes:[
+["step","আজকের ক্লাস","Excel-এ যোগ করা","আজ শিখব Excel-এ ফর্মুলা দিয়ে যোগ করা"],
+["step","ধাপ ১","সংখ্যা লিখুন","পাশাপাশি ঘরে সংখ্যাগুলো লিখুন"],
+["step","ধাপ ২","খালি ঘরে যান","যেখানে উত্তর চান সেই ঘরে ক্লিক করুন"],
+["step","ধাপ ৩","=SUM লিখুন","কীবোর্ডে =SUM( লিখুন"],
+["step","ধাপ ৪","ঘরগুলো বাছুন","মাউস টেনে সংখ্যার ঘরগুলো বাছুন, তারপর Enter"],
+["quiz","কুইজ","ফর্মুলা কী দিয়ে শুরু?","সমান চিহ্ন দিয়ে, নাকি প্লাস দিয়ে?"],
+["talk","মনে রাখুন","=SUM মানেই যোগ","একবার শিখলে হাজার সংখ্যাও এক ক্লিকে যোগ হবে"]]},
+{keys:["স্লাইড","slide","powerpoint","পাওয়ারপয়েন্ট"],title:"PowerPoint-এ স্লাইড বানানো",scenes:[
+["step","আজকের ক্লাস","PowerPoint স্লাইড","আজ শিখব PowerPoint-এ প্রথম স্লাইড বানানো"],
+["step","ধাপ ১","PowerPoint খুলুন","Start মেনুতে PowerPoint লিখে Enter চাপুন"],
+["step","ধাপ ২","Blank Presentation","Blank Presentation বেছে নিন"],
+["step","ধাপ ৩","শিরোনাম লিখুন","বড় ঘরে ক্লিক করে স্লাইডের শিরোনাম লিখুন"],
+["step","ধাপ ৪","নতুন স্লাইড","Ctrl+M চাপলেই নতুন স্লাইড আসবে"],
+["quiz","কুইজ","নতুন স্লাইডের শর্টকাট?","Ctrl+M, নাকি Ctrl+N — কোনটা?"],
+["talk","মনে রাখুন","এক স্লাইড, এক কথা","প্রতি স্লাইডে একটা বিষয় রাখলেই প্রেজেন্টেশন সুন্দর হয়"]]},
+{keys:["word","ওয়ার্ড"],title:"Microsoft Word পরিচিতি",scenes:[
+["step","আজকের ক্লাস","Microsoft Word পরিচিতি","আজ আমরা Word-এর প্রথম পরিচিতি নেব"],
+["step","ধাপ ১","Word খুলুন","Start মেনুতে Word লিখে Enter চাপুন"],
+["step","ধাপ ২","Blank Document","Blank Document বেছে নিলে সাদা পেজ আসবে"],
+["step","ধাপ ৩","লেখা শুরু করুন","কীবোর্ডে নিজের নাম লিখে দেখুন"],
+["step","ধাপ ৪","সেভ করুন","Ctrl+S চেপে ফাইলের নাম দিয়ে সেভ করুন"],
+["quiz","কুইজ","সেভের শর্টকাট কোনটা?","Ctrl+S, নাকি Ctrl+P — ভেবে বলো!"],
+["talk","মনে রাখুন","প্রতিদিন একটু অনুশীলন","তাহলেই কম্পিউটার শেখা সহজ হবে"]]},
+{keys:["excel","এক্সেল"],title:"Microsoft Excel পরিচিতি",scenes:[
+["step","আজকের ক্লাস","Microsoft Excel পরিচিতি","আজ আমরা Excel-এর প্রথম পরিচিতি নেব"],
+["step","ধাপ ১","Excel খুলুন","Start মেনুতে Excel লিখে Enter চাপুন"],
+["step","ধাপ ২","ঘর চিনুন","ছোট ছোট ঘরগুলোকে বলে সেল"],
+["step","ধাপ ৩","সংখ্যা লিখুন","একটা ঘরে ক্লিক করে সংখ্যা লিখুন"],
+["step","ধাপ ৪","সেভ করুন","Ctrl+S চেপে ফাইল সেভ করুন"],
+["quiz","কুইজ","Excel-এর ঘরকে কী বলে?","সেল, নাকি বক্স — কোনটা ঠিক?"],
+["talk","মনে রাখুন","হিসাব মানেই Excel","যোগ-বিয়োগ থেকে বড় হিসাব, সব Excel-এ হয়"]]},
+{keys:["ফাইল","ফোল্ডার","file","folder"],title:"File ও Folder খোলার নিয়ম",scenes:[
+["step","আজকের ক্লাস","File ও Folder","আজ শিখব File আর Folder খোলার নিয়ম"],
+["step","ধাপ ১","Folder চিনুন","হলুদ খামের মতো আইকনটাই Folder"],
+["step","ধাপ ২","ডাবল ক্লিক","Folder-এ দুইবার ক্লিক করলেই খুলবে"],
+["step","ধাপ ৩","File খুলুন","ভেতরের File-এও ডাবল ক্লিক করুন"],
+["quiz","কুইজ","খুলতে কয় ক্লিক?","এক ক্লিক, নাকি ডাবল ক্লিক?"],
+["talk","মনে রাখুন","Folder মানে আলমারি","File গুছিয়ে রাখার জায়গাই Folder"]]},
+{keys:["টাইপিং","typing","কীবোর্ড","keyboard"],title:"কীবোর্ড চেনা ও টাইপিং",scenes:[
+["step","আজকের ক্লাস","কীবোর্ড চেনা","আজ চিনব কীবোর্ডের প্রধান বাটনগুলো"],
+["step","ধাপ ১","অক্ষরের বাটন","মাঝখানের বাটনগুলো দিয়ে অক্ষর লেখা হয়"],
+["step","ধাপ ২","Spacebar","সবচেয়ে লম্বা বাটনটা দিয়ে ফাঁক দেওয়া হয়"],
+["step","ধাপ ৩","Enter","নতুন লাইনে যেতে Enter চাপুন"],
+["step","ধাপ ৪","Backspace","ভুল অক্ষর মুছতে Backspace"],
+["quiz","কুইজ","ফাঁক দিতে কোন বাটন?","Spacebar, নাকি Enter?"],
+["talk","মনে রাখুন","রোজ ১০ মিনিট টাইপিং","তাহলেই গতি বাড়বে চোখে পড়ার মতো"]]},
+{keys:["কম্পিউটার","computer","চালু"],title:"কম্পিউটার চালু করা",scenes:[
+["step","আজকের ক্লাস","কম্পিউটার চালু করা","আজ শিখব কম্পিউটার চালু করার নিয়ম"],
+["step","ধাপ ১","পাওয়ার বাটন","কম্পিউটারের পাওয়ার বাটনে একবার চাপুন"],
+["step","ধাপ ২","অপেক্ষা করুন","Windows আসা পর্যন্ত একটু অপেক্ষা করুন"],
+["step","ধাপ ৩","ডেস্কটপ","পর্দায় আইকনগুলো এলে কম্পিউটার তৈরি"],
+["quiz","কুইজ","চালু করতে কোন বাটন?","পাওয়ার বাটন, নাকি মাউস?"],
+["talk","মনে রাখুন","ভয় পাবেন না","কম্পিউটার শেখা শুরু হয় এই এক বাটন থেকেই"]]}
+];
+const SHORTCUTS={
+"ctrl+c":["Ctrl+C","Copy করা","লেখা বেছে Ctrl+C চাপলেই কপি হয়ে যায়"],
+"ctrl+v":["Ctrl+V","Paste করা","কপি করা লেখা Ctrl+V চাপলেই বসে যায়"],
+"ctrl+x":["Ctrl+X","Cut করা","লেখা সরাতে Ctrl+X চাপুন"],
+"ctrl+z":["Ctrl+Z","Undo করা","ভুল হলে Ctrl+Z চাপলেই আগের অবস্থায় ফিরবে"],
+"ctrl+s":["Ctrl+S","Save করা","কাজ সেভ করতে Ctrl+S চাপুন"],
+"ctrl+p":["Ctrl+P","Print করা","ছাপাতে Ctrl+P চাপুন"],
+"ctrl+a":["Ctrl+A","সব বাছা","সব লেখা একসাথে বাছতে Ctrl+A"],
+"ctrl+b":["Ctrl+B","Bold করা","লেখা মোটা করতে Ctrl+B চাপুন"]};
+function cleanPrompt(p){
+  return p.replace(/shorts?|খাড়া|পোর্ট্রেট|portrait|reel|রিল|ল্যান্ডস্কেপ|landscape|ভিডিও|বানাও|বানান|শেখাও|শেখান|করো|করুন|দাও|দিন/gi," ")
+          .replace(/\s+/g," ").trim();
+}
+function buildScenesFromPrompt(raw){
+  const p=raw.trim(),low=p.toLowerCase();
+  const isShort=/shorts?|খাড়া|পোর্ট্রেট|portrait|reel|রিল/.test(low);
+  const salam=["title","আসসালামু আলাইকুম","সবাই কেমন আছো","Office University-তে সবাইকে স্বাগতম"];
+  let body=null,title="";
+  const scKey=Object.keys(SHORTCUTS).find(k=>low.includes(k));
+  if(scKey||low.includes("শর্টকাট")||low.includes("shortcut")){
+    const info=SHORTCUTS[scKey]||["শর্টকাট","কীবোর্ড শর্টকাট","শর্টকাট জানলে কাজ হয় দ্বিগুণ দ্রুত"];
+    title=info[0]+" শর্টকাট";
+    body=[["step","আজকের শর্টকাট",info[0],info[2]],
+          ["step","কীভাবে করবেন",info[0]+" একসাথে চাপুন","দুইটা বাটন একসাথে চাপলেই কাজ হবে"],
+          ["quiz","কুইজ",info[1]+" কোনটা দিয়ে?","মনে করে বলো তো!"],
+          ["talk","মনে রাখুন",info[0]+" = "+info[1],"রোজ ব্যবহার করলেই মুখস্থ হয়ে যাবে"]];
+  }else{
+    const topic=TOPICS.find(t=>t.keys.some(k=>low.includes(k)));
+    if(topic){title=topic.title;body=topic.scenes;}
+  }
+  if(!body){
+    title=cleanPrompt(p)||"আজকের ক্লাস";
+    const parts=p.split(/[।\n,]|তারপর|এরপর/).map(x=>cleanPrompt(x)).filter(x=>x.length>2).slice(0,5);
+    body=[["step","আজকের ক্লাস",title,"আজ আমরা শিখব: "+title]];
+    if(parts.length>1)parts.forEach((x,i)=>body.push(["step","ধাপ "+bn(i+1),x,x]));
+    else{
+      body.push(["step","ধাপ ১","মন দিয়ে দেখুন",title+" — প্রথমে পুরো বিষয়টা বুঝে নিন"]);
+      body.push(["step","ধাপ ২","নিজে করে দেখুন","এবার নিজের কম্পিউটারে একই কাজটা করে দেখুন"]);
+      body.push(["step","ধাপ ৩","অনুশীলন করুন","ভুল হলে আবার চেষ্টা করুন, এভাবেই শেখা হয়"]);
+    }
+    body.push(["quiz","কুইজ","আজ কী শিখলাম?","এক লাইনে মনে করে বলো তো!"]);
+    body.push(["talk","মনে রাখুন","প্রতিদিন একটু অনুশীলন","তাহলেই কম্পিউটার শেখা সহজ হবে"]);
+  }
+  let list=[salam].concat(body);
+  if(isShort&&list.length>6)list=list.slice(0,5).concat([list[list.length-1]]);
+  const per=isShort?5:6;
+  return {title:title,isShort:isShort,
+    scenes:list.map(a=>({type:a[0],heading:a[1],big:a[2],caption:a[3],dur:per}))};
+}
+document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
+  $("promptText").value=c.textContent.trim();$("promptText").focus();
+});
+$("makeBtn").onclick=()=>{
+  if(exporting)return;
+  const raw=$("promptText").value.trim();
+  if(!raw){say("আগে উপরের ঘরে লিখুন কী ভিডিও বানাতে চান। যেমন: Word-এ টেবিল বানানো শেখাও");$("promptText").focus();return;}
+  if(playing)stopPreview();
+  const built=buildScenesFromPrompt(raw);
+  setOrient(built.isShort?"port":"land");
+  scenes=built.scenes;syncTextarea();renderList();updateTotal();drawAt(1);
+  say("“"+built.title+"” — স্ক্রিপ্ট আর "+bn(scenes.length)+"টা দৃশ্য সাজানো হয়েছে। এখন ভিডিও বানানো হচ্ছে…");
+  $("exportBtn").click();
 };
 
 parseScenes();
