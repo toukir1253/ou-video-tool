@@ -8,7 +8,7 @@
 *{box-sizing:border-box}
 body{margin:0;font-family:"Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif;background:#FFF7E8;color:#22252A;padding:14px}
 main{max-width:820px;margin:0 auto;display:grid;gap:16px}
-h1{font-size:27px;margin:4px 0 0}
+h1{font-size:22px;margin:4px 0 0}
 p{margin:0;font-size:16px;line-height:1.55}
 .mute{color:#5a5a5a;font-size:14px}
 section{background:#fff;border:2px solid #22252A;border-radius:14px;padding:14px;display:grid;gap:10px}
@@ -49,10 +49,12 @@ details section{border:none;padding:12px 0 0}
 <main>
 <header>
 <h1>🎬 Office University ভিডিও টুল</h1>
-<p>শুধু লিখে দিন কী ভিডিও চান — স্ক্রিপ্ট, দৃশ্য, কার্টুন শিক্ষক, সাবটাইটেল আর MP4, সব টুল নিজে বানিয়ে দেবে।</p>
+<p>শুধু লিখে দিন কী ভিডিও চান — আসল সফটওয়্যার স্ক্রিনে কার্সর নড়ে করে দেখাবে, সাবটাইটেলসহ MP4 টুল নিজে বানিয়ে দেবে।</p>
 </header>
 
 <section>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<p class="mute">উপরে লাইভ প্রিভিউ — পুরো স্ক্রিনে সফটওয়্যার ডেমো চলবে, কার্সর নিজে নড়ে ক্লিক করে দেখাবে। এটা অ্যানিমেশন সিমুলেশন, আসল স্ক্রিন রেকর্ডিং নয়।</p>
 <label for="promptText">কী ভিডিও বানাতে চান লিখুন</label>
 <textarea id="promptText" rows="3" placeholder="যেমন: Word-এ টেবিল বানানো শেখাও"></textarea>
 <div class="chips">
@@ -63,7 +65,7 @@ details section{border:none;padding:12px 0 0}
 </div>
 <button id="makeBtn" class="main">🎬 ভিডিও বানান</button>
 <p class="mute">লেখায় “Shorts” বা “খাড়া” থাকলে খাড়া ভিডিও হবে, না হলে ল্যান্ডস্কেপ। ভয়েস ফাইল না দিলে ভিডিও শব্দ ছাড়া, সাবটাইটেলসহ হবে — ভয়েস দিতে চাইলে নিচে “আরও অপশন” খুলুন।</p>
-<canvas id="cv" width="1920" height="1080"></canvas>
+
 <div class="smallRow">
 <button id="btnLand" class="on">📺 ল্যান্ডস্কেপ</button>
 <button id="btnPort">📱 খাড়া (Shorts)</button>
@@ -144,8 +146,10 @@ function parseScenes(){
     const m=line.match(/^\[(.+?)\]\s*/);
     if(m&&TAGMAP[m[1].trim()]){type=TAGMAP[m[1].trim()];line=line.slice(m[0].length);}
     const p=line.split("|").map(s=>s.trim());
-    return {type:type,heading:p[0]||"",big:p[1]||"",caption:p[2]||"",
+    const sc={type:type,heading:p[0]||"",big:p[1]||"",caption:p[2]||"",
       dur:(old[i]&&old[i].dur)||Number($("defDur").value)||5};
+    sc.demo=(old[i]&&old[i].demo&&old[i].heading===sc.heading)?old[i].demo:demoForText(sc);
+    return sc;
   });
   if(!scenes.length)scenes=[{type:"title",heading:"আসসালামু আলাইকুম",big:"সবাই কেমন আছো",caption:"",dur:5}];
   renderList();updateTotal();
@@ -333,6 +337,544 @@ function drawBubble(scene,head,t){
     g.restore();
   }
 }
+
+/* ===== অ্যানিমেটেড সফটওয়্যার স্ক্রিন-ডেমো ইঞ্জিন (সিমুলেশন, আসল রেকর্ডিং নয়) =====
+   পুরো ফ্রেম জুড়ে Word/Excel/PowerPoint-এর মতো স্ক্রিন, কার্সর নিজে নড়ে ক্লিক করে,
+   মেনু খোলে, টাইপিং হয়, ফলাফল ডকুমেন্টে তৈরি হয়। কার্টুন চরিত্র নেই। */
+const APPS={
+ word:{name:"Document1 - Microsoft Word",color:"#2B579A",tabs:["File","Home","Insert","Design","Layout","References","Review","View"],
+  ribbon:{Home:[["📋","Paste"],["✂","Cut"],["📄","Copy"],["B","Bold"],["I","Italic"],["U","Underline"],["🎨","Color"],["☰","Align"]],
+          Insert:[["📄","Cover"],["▦","Table"],["🖼","Picture"],["🔷","Shapes"],["📊","Chart"],["🔗","Link"],["📑","Header"],["🔢","Page No."]],
+          _:[["📄","New"],["📂","Open"],["💾","Save"],["🖨","Print"],["🔍","Find"],["⚙","Options"]]}},
+ excel:{name:"Book1 - Microsoft Excel",color:"#217346",tabs:["File","Home","Insert","Formulas","Data","Review","View"],
+  ribbon:{Home:[["📋","Paste"],["✂","Cut"],["B","Bold"],["I","Italic"],["%","Percent"],["Σ","AutoSum"],["🎨","Fill"],["☰","Align"]],
+          Formulas:[["Σ","AutoSum"],["ƒx","Function"],["📐","Math"],["🔤","Text"],["📅","Date"],["🔍","Lookup"]],
+          _:[["📄","New"],["📂","Open"],["💾","Save"],["🖨","Print"],["🔍","Find"]]}},
+ ppt:{name:"Presentation1 - Microsoft PowerPoint",color:"#C43E1C",tabs:["File","Home","Insert","Design","Transitions","Animations","Slide Show"],
+  ribbon:{Home:[["📋","Paste"],["➕","New Slide"],["📐","Layout"],["B","Bold"],["🎨","Color"],["🔷","Shapes"]],
+          Insert:[["▦","Table"],["🖼","Picture"],["📊","Chart"],["🔷","Shapes"],["🎬","Video"],["🔗","Link"]],
+          _:[["📄","New"],["📂","Open"],["💾","Save"],["▶","Show"]]}},
+ explorer:{name:"File Explorer",color:"#8A6D00",tabs:["File","Home","Share","View"],
+  ribbon:{Home:[["📋","Paste"],["✂","Cut"],["📄","Copy"],["🗑","Delete"],["✏","Rename"],["➕","New Folder"]],
+          _:[["📂","Open"],["🔍","Search"],["⚙","Options"]]}},
+ desktop:{name:"Windows Desktop",color:"#1B4F72",tabs:[],ribbon:{}},
+ keyboard:{name:"Keyboard",color:"#374151",tabs:[],ribbon:{}}
+};
+function demoParse(scene){
+  const d=scene.demo||"generic:0",i=d.lastIndexOf(":");
+  return {key:d.slice(0,i),stage:Number(d.slice(i+1))||0};
+}
+function demoApp(key){
+  if(key.indexOf("excel")===0)return"excel";
+  if(key.indexOf("ppt")===0)return"ppt";
+  if(key.indexOf("file")===0)return"explorer";
+  if(key.indexOf("computer")===0)return"desktop";
+  if(key.indexOf("keyboard")===0)return"keyboard";
+  return"word";
+}
+/* দৃশ্যের লেখা থেকে ডেমো বোঝা (নিজে লেখা দৃশ্যের জন্য) */
+function demoForText(s){
+  const x=((s.heading||"")+" "+(s.big||"")+" "+(s.caption||"")).toLowerCase();
+  if(x.includes("আসসালামু"))return"title:0";
+  if(x.includes("টেবিল")||x.includes("table"))return"word-table:3";
+  if(x.includes("insert"))return"word-table:1";
+  if(x.includes("sum")||x.includes("যোগ"))return"excel-sum:4";
+  if(x.includes("স্লাইড")||x.includes("slide"))return"ppt:3";
+  if(x.includes("ফোল্ডার")||x.includes("folder"))return"file:1";
+  if(x.includes("ctrl+"))return"shortcut:1";
+  if(x.includes("excel")||x.includes("এক্সেল"))return"excel-intro:2";
+  return"generic:1";
+}
+function dtxt(str,x,y,size,col,align,weight){
+  g.fillStyle=col||"#22252A";g.font=(weight||"")+" "+size+"px \"Noto Sans Bengali\",\"Hind Siliguri\",sans-serif";
+  g.textAlign=align||"left";g.textBaseline="middle";g.fillText(str,x,y);
+}
+function drawCursor(x,y,clickP){
+  if(clickP>0&&clickP<1){
+    g.save();g.globalAlpha=1-clickP;g.strokeStyle="#F97316";g.lineWidth=6;
+    g.beginPath();g.arc(x,y,14+clickP*46,0,7);g.stroke();
+    g.beginPath();g.arc(x,y,6+clickP*24,0,7);g.stroke();g.restore();
+  }
+  g.save();g.shadowColor="rgba(0,0,0,.45)";g.shadowBlur=8;g.shadowOffsetY=3;
+  g.fillStyle="#fff";g.strokeStyle="#111";g.lineWidth=3;
+  g.beginPath();g.moveTo(x,y);g.lineTo(x,y+58);g.lineTo(x+16,y+44);g.lineTo(x+26,y+68);
+  g.lineTo(x+38,y+62);g.lineTo(x+28,y+40);g.lineTo(x+48,y+40);g.closePath();g.fill();g.stroke();g.restore();
+}
+function typeSlice(str,p){return str.slice(0,Math.max(0,Math.floor(str.length*clamp01(p))));}
+function caret(x,y,t){if(Math.floor(t*1.6)%2===0){g.fillStyle="#22252A";g.fillRect(x,y-26,4,52);}}
+
+function drawDemoScene(scene,local,dur,t){
+  const capH=orient==="land"?140:190, SW=W, SH=H-capH;
+  const {key,stage}=demoParse(scene);
+  const appKey=demoApp(key), app=APPS[appKey];
+  const p=clamp01(local/Math.max(dur,0.1));           // দৃশ্যের অগ্রগতি ০..১
+  const act=ease((p-0.42)/0.5);                        // ক্লিকের পরের কাজ
+  const clickP=clamp01((p-0.40)/0.22);
+  drawBg(t);
+  /* --- উইন্ডো কাঠামো --- */
+  const titleH=Math.round(SH*0.058), tabH=app.tabs.length?Math.round(SH*0.052):0,
+        ribH=app.tabs.length?Math.round(SH*0.145):0, statusH=Math.round(SH*0.042);
+  const docY=titleH+tabH+ribH, docH=SH-docY-statusH;
+  g.fillStyle="#E8E8E8";g.fillRect(0,0,SW,SH);
+  g.fillStyle=app.color;g.fillRect(0,0,SW,titleH);
+  dtxt("💾  ↩  ↪   "+app.name,28,titleH/2,titleH*0.42,"#fff","left","bold");
+  dtxt("—   ▢   ✕",SW-28,titleH/2,titleH*0.44,"#fff","right","bold");
+  /* কোন ট্যাব সক্রিয় */
+  let activeTab="Home";
+  if(key==="word-table")activeTab=(stage>=2||(stage===1&&act>0.3))?"Insert":"Home";
+  if(key==="excel-sum"&&stage>=3)activeTab="Formulas";
+  if(key==="ppt"&&stage>=4)activeTab="Home";
+  const tabRects={};
+  if(tabH){
+    g.fillStyle="#F3F3F3";g.fillRect(0,titleH,SW,tabH);
+    let tx=SW*0.03;const tw=Math.min(190,(SW*0.94)/app.tabs.length-6);
+    app.tabs.forEach(name=>{
+      tabRects[name]={x:tx,y:titleH,w:tw,h:tabH};
+      if(name===activeTab){g.fillStyle="#fff";g.fillRect(tx,titleH,tw,tabH);
+        g.fillStyle=app.color;g.fillRect(tx,titleH+tabH-6,tw,6);}
+      dtxt(name,tx+tw/2,titleH+tabH/2,tabH*0.42,name===activeTab?app.color:"#333","center",name===activeTab?"bold":"");
+      tx+=tw+6;
+    });
+  }
+  const btnRects={};
+  if(ribH){
+    g.fillStyle="#fff";g.fillRect(0,titleH+tabH,SW,ribH);
+    g.fillStyle="#D8D8D8";g.fillRect(0,titleH+tabH+ribH-3,SW,3);
+    const items=(app.ribbon[activeTab]||app.ribbon._||[]);
+    const bw=Math.min(SW*0.105,175),bh=ribH*0.86;let bx=SW*0.025;
+    items.forEach(it=>{
+      btnRects[it[1]]={x:bx,y:titleH+tabH+ribH*0.07,w:bw,h:bh};
+      const hot=(key==="word-table"&&stage>=2&&it[1]==="Table")||(key==="ppt"&&stage===4&&it[1]==="New Slide");
+      if(hot){g.fillStyle="#FDE8C8";rr(bx,titleH+tabH+ribH*0.07,bw,bh,12);g.fill();
+        g.strokeStyle="#F97316";g.lineWidth=4;rr(bx,titleH+tabH+ribH*0.07,bw,bh,12);g.stroke();}
+      dtxt(it[0],bx+bw/2,titleH+tabH+ribH*0.38,ribH*0.36,"#333","center");
+      dtxt(it[1],bx+bw/2,titleH+tabH+ribH*0.76,Math.min(30,ribH*0.2),"#333","center");
+      bx+=bw+10;
+    });
+    /* ফন্ট বাক্স (Home ট্যাবে) */
+    if(activeTab==="Home"&&appKey!=="explorer"){
+      const fx=bx+16;
+      g.strokeStyle="#BBB";g.lineWidth=2;g.strokeRect(fx,titleH+tabH+ribH*0.16,SW*0.14,ribH*0.34);
+      dtxt("Calibri",fx+14,titleH+tabH+ribH*0.33,28,"#333");
+      g.strokeRect(fx+SW*0.15,titleH+tabH+ribH*0.16,86,ribH*0.34);
+      dtxt("11",fx+SW*0.15+16,titleH+tabH+ribH*0.33,28,"#333");
+    }
+  }
+  g.fillStyle=app.color;g.fillRect(0,SH-statusH,SW,statusH);
+  dtxt("Page 1 of 1    Words: 12    বাংলা (বাংলাদেশ)",28,SH-statusH/2,statusH*0.44,"#fff");
+  dtxt("100%  —  ▭  +",SW-28,SH-statusH/2,statusH*0.44,"#fff","right");
+
+  const D={x:0,y:docY,w:SW,h:docH};
+  let target={x:SW*0.5,y:docY+docH*0.45};
+  const center=r=>({x:r.x+r.w/2,y:r.y+r.h/2});
+
+  /* ===== ডকুমেন্ট এলাকা: বিষয় অনুযায়ী অভিনয় ===== */
+  function wordPage(){
+    const pw=Math.min(SW*0.72,1250),ph=docH*0.94,px=(SW-pw)/2,py=docY+docH*0.03;
+    g.fillStyle="#C9C9C9";g.fillRect(0,docY,SW,docH);
+    g.save();g.shadowColor="rgba(0,0,0,.35)";g.shadowBlur=24;g.shadowOffsetY=6;
+    g.fillStyle="#fff";g.fillRect(px,py,pw,ph);g.restore();
+    return{x:px,y:py,w:pw,h:ph};
+  }
+  function drawTable(pg,cols,rows,reveal,typed){
+    const tw=pg.w*0.86,th=Math.min(pg.h*0.52,rows*92),tx=pg.x+pg.w*0.07,ty=pg.y+pg.h*0.16;
+    const cw=tw/cols,ch=th/rows;
+    const words=[["নাম","বিষয়","নম্বর","মন্তব্য"],["রহিম","বাংলা","৮৫","ভালো"],["করিম","ইংরেজি","৯০","খুব ভালো"]];
+    g.save();g.beginPath();g.rect(tx,ty,tw,th*clamp01(reveal));g.clip();
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+      g.fillStyle=r===0?"#2B579A":(r%2?"#DCE6F1":"#fff");
+      g.fillRect(tx+c*cw,ty+r*ch,cw,ch);
+      g.strokeStyle="#7A7A7A";g.lineWidth=2;g.strokeRect(tx+c*cw,ty+r*ch,cw,ch);
+      if(typed>0){
+        const idx=r*cols+c,total=rows*cols;
+        if(idx<typed*total&&words[r]&&words[r][c])
+          dtxt(words[r][c],tx+c*cw+cw/2,ty+r*ch+ch/2,Math.min(40,ch*0.42),r===0?"#fff":"#222","center",r===0?"bold":"");
+      }
+    }
+    g.restore();
+    return{x:tx,y:ty,w:tw,h:th,cw:cw,ch:ch};
+  }
+  function startMenu(appName,typedP){
+    g.fillStyle="#2E6DA4";g.fillRect(0,docY,SW,docH);
+    for(let i=0;i<6;i++){dtxt(["🗑","🌐","📁","🖼","🎵","⚙"][i],70,docY+80+i*docH*0.14,54,"#fff","center");
+      dtxt(["Recycle","Chrome","Folder","Photos","Music","Settings"][i],70,docY+122+i*docH*0.14,22,"#fff","center");}
+    const mw=Math.min(SW*0.52,860),mh=docH*0.8,mx=(SW-mw)/2,my=docY+docH*0.1;
+    g.save();g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=30;
+    g.fillStyle="#F5F5F5";rr(mx,my,mw,mh,16);g.fill();g.restore();
+    g.fillStyle="#fff";g.strokeStyle="#999";g.lineWidth=2;
+    rr(mx+36,my+34,mw-72,72,10);g.fill();g.stroke();
+    const q=typeSlice(appName,typedP);
+    dtxt("🔍  "+q,mx+58,my+70,38,"#222");
+    caret(mx+118+g.measureText(q).width,my+70,t);
+    let result=null;
+    if(typedP>0.55){
+      const ry=my+150,rh=110;
+      g.fillStyle="#E3EEF9";rr(mx+36,ry,mw-72,rh,12);g.fill();
+      g.fillStyle=app.color;rr(mx+58,ry+18,74,74,12);g.fill();
+      dtxt(appName[0],mx+95,ry+55,46,"#fff","center","bold");
+      dtxt(appName,mx+158,ry+42,40,"#222","left","bold");
+      dtxt("App",mx+158,ry+82,28,"#666");
+      result={x:mx+36,y:ry,w:mw-72,h:rh};
+    }
+    return result;
+  }
+  function blankPicker(appName){
+    g.fillStyle="#F3F3F3";g.fillRect(0,docY,SW,docH);
+    dtxt(appName,SW*0.06,docY+docH*0.1,54,app.color,"left","bold");
+    const cw=Math.min(SW*0.2,330),ch=cw*1.32,cx=(SW-cw)/2,cy=docY+docH*0.24;
+    g.save();g.shadowColor="rgba(0,0,0,.3)";g.shadowBlur=18;
+    g.fillStyle="#fff";g.fillRect(cx,cy,cw,ch);g.restore();
+    g.strokeStyle="#F97316";g.lineWidth=5;g.strokeRect(cx,cy,cw,ch);
+    dtxt("+",cx+cw/2,cy+ch/2,110,"#F97316","center","bold");
+    dtxt("Blank "+(appKey==="ppt"?"Presentation":appKey==="excel"?"Workbook":"Document"),
+        cx+cw/2,cy+ch+44,34,"#222","center","bold");
+    return{x:cx,y:cy,w:cw,h:ch};
+  }
+  function saveDialog(fname,typedP){
+    const dw=Math.min(SW*0.56,920),dh=docH*0.52,dx=(SW-dw)/2,dy=docY+docH*0.24;
+    g.save();g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=34;
+    g.fillStyle="#fff";rr(dx,dy,dw,dh,14);g.fill();g.restore();
+    g.fillStyle=app.color;rr(dx,dy,dw,74,14);g.fill();g.fillRect(dx,dy+40,dw,34);
+    dtxt("Save As",dx+30,dy+37,36,"#fff","left","bold");
+    dtxt("File name:",dx+36,dy+140,32,"#333");
+    g.strokeStyle="#999";g.lineWidth=2;g.strokeRect(dx+36,dy+172,dw-72,68);
+    const q=typeSlice(fname,typedP);
+    dtxt(q,dx+54,dy+206,36,"#222");caret(dx+58+g.measureText(q).width,dy+206,t);
+    const bw2=210,bh2=68,bx2=dx+dw-bw2-36,by2=dy+dh-bh2-34;
+    g.fillStyle=app.color;rr(bx2,by2,bw2,bh2,10);g.fill();
+    dtxt("Save",bx2+bw2/2,by2+bh2/2,34,"#fff","center","bold");
+    return{x:bx2,y:by2,w:bw2,h:bh2};
+  }
+  function excelGrid(state){
+    g.fillStyle="#fff";g.fillRect(0,docY,SW,docH);
+    /* ফর্মুলা বার */
+    const fbY=docY+8,fbH=Math.round(docH*0.075);
+    g.fillStyle="#F3F3F3";g.fillRect(0,fbY,SW,fbH);
+    g.strokeStyle="#BBB";g.lineWidth=2;g.strokeRect(20,fbY+8,130,fbH-16);
+    dtxt(state.sel||"A1",85,fbY+fbH/2,30,"#333","center","bold");
+    dtxt("ƒx",190,fbY+fbH/2,34,"#666","center","bold");
+    g.strokeRect(240,fbY+8,SW-270,fbH-16);
+    if(state.formula)dtxt(state.formula,262,fbY+fbH/2,36,"#222");
+    const gx=70,gy=fbY+fbH+10,cols=8,rows=10;
+    const cw=(SW-gx-16)/cols,ch=(docY+docH-gy-8)/rows;
+    for(let c=0;c<cols;c++){g.fillStyle="#E7E6E6";g.fillRect(gx+c*cw,gy,cw,44);
+      g.strokeStyle="#C9C9C9";g.strokeRect(gx+c*cw,gy,cw,44);
+      dtxt("ABCDEFGH"[c],gx+c*cw+cw/2,gy+22,28,"#444","center","bold");}
+    for(let r=0;r<rows;r++){
+      g.fillStyle="#E7E6E6";g.fillRect(0,gy+44+r*ch,70,ch);
+      g.strokeStyle="#C9C9C9";g.strokeRect(0,gy+44+r*ch,70,ch);
+      dtxt(String(r+1),35,gy+44+r*ch+ch/2,26,"#444","center");
+      for(let c=0;c<cols;c++){
+        const cx0=gx+c*cw,cy0=gy+44+r*ch;
+        if(state.range&&c===0&&r<4){g.fillStyle="rgba(33,115,70,.20)";g.fillRect(cx0,cy0,cw,ch);}
+        g.strokeStyle="#D9D9D9";g.lineWidth=1.5;g.strokeRect(cx0,cy0,cw,ch);
+        const v=state.values&&state.values[r+","+c];
+        if(v!==undefined)dtxt(String(v),cx0+cw-16,cy0+ch/2,Math.min(38,ch*0.5),"#222","right");
+      }
+    }
+    if(state.selCell){
+      const[c,r]=state.selCell;
+      g.strokeStyle="#217346";g.lineWidth=5;
+      g.strokeRect(gx+c*cw,gy+44+r*ch,cw,ch);
+    }
+    return{cell:(c,r)=>({x:gx+c*cw,y:gy+44+r*ch,w:cw,h:ch})};
+  }
+  function keyboardOverlay(pressKeys,typedText){
+    const kh=docH*0.52,ky=docY+docH-kh-10,kw=Math.min(SW*0.94,1650),kx=(SW-kw)/2;
+    g.save();g.shadowColor="rgba(0,0,0,.45)";g.shadowBlur=26;
+    g.fillStyle="#2B2F36";rr(kx,ky,kw,kh,20);g.fill();g.restore();
+    const rows=[["1","2","3","4","5","6","7","8","9","0","⌫"],
+                ["Q","W","E","R","T","Y","U","I","O","P"],
+                ["A","S","D","F","G","H","J","K","L","Enter"],
+                ["Ctrl","Z","X","C","V","B","N","M","Space"]];
+    const rects={};
+    rows.forEach((row,ri)=>{
+      const rh=(kh-50)/4;let x=kx+24+(ri===1?kw*0.03:ri===2?kw*0.05:0);
+      row.forEach(k=>{
+        let w=(kw-48)/11-10;
+        if(k==="Enter")w*=1.7;if(k==="Space")w*=3.4;if(k==="Ctrl")w*=1.5;
+        const y=ky+24+ri*rh,hot=pressKeys.includes(k);
+        const dip=hot?Math.sin(Math.min(1,act)*Math.PI)*7:0;
+        g.fillStyle=hot?"#F97316":"#454B54";rr(x,y+dip,w,rh-14,10);g.fill();
+        dtxt(k,x+w/2,y+dip+(rh-14)/2,Math.min(36,rh*0.34),"#fff","center","bold");
+        rects[k]={x:x,y:y,w:w,h:rh-14};x+=w+10;
+      });
+    });
+    if(typedText!==undefined){
+      const tw2=Math.min(SW*0.7,1100);
+      g.fillStyle="#fff";rr((SW-tw2)/2,docY+docH*0.06,tw2,96,12);g.fill();
+      g.strokeStyle="#999";g.lineWidth=2;rr((SW-tw2)/2,docY+docH*0.06,tw2,96,12);g.stroke();
+      dtxt(typedText,(SW-tw2)/2+30,docY+docH*0.06+48,42,"#222");
+    }
+    return rects;
+  }
+
+  /* --- বিষয়ভিত্তিক দৃশ্য --- */
+  if(key==="word-table"){
+    const pg=wordPage();
+    if(stage===0){dtxt("আমার প্রথম ডকুমেন্ট",pg.x+pg.w*0.07,pg.y+pg.h*0.09,46,"#222","left","bold");
+      target={x:pg.x+pg.w*0.3,y:pg.y+pg.h*0.3};}
+    else if(stage===1){dtxt("আমার প্রথম ডকুমেন্ট",pg.x+pg.w*0.07,pg.y+pg.h*0.09,46,"#222","left","bold");
+      if(tabRects.Insert)target=center(tabRects.Insert);}
+    else if(stage===2||stage===3){
+      dtxt("আমার প্রথম ডকুমেন্ট",pg.x+pg.w*0.07,pg.y+pg.h*0.09,46,"#222","left","bold");
+      if(btnRects.Table)target=center(btnRects.Table);
+      if((stage===3&&act<=0.9)||(stage===2&&act>0.25)){ /* Table ড্রপডাউন ছক */
+        const b=btnRects.Table||{x:SW*0.2,y:docY,w:160,h:80};
+        const gx=b.x,gy=b.y+b.h+8,cell=Math.min(SW*0.045,84),cols=8,rows2=6;
+        g.save();g.shadowColor="rgba(0,0,0,.45)";g.shadowBlur=24;
+        g.fillStyle="#fff";rr(gx,gy,cols*cell+28,rows2*cell+86,12);g.fill();g.restore();
+        const pickC=stage===3?Math.max(1,Math.round(act*4)):0,
+              pickR=stage===3?Math.max(1,Math.round(act*3)):0;
+        for(let r=0;r<rows2;r++)for(let c=0;c<cols;c++){
+          const on=c<pickC&&r<pickR;
+          g.fillStyle=on?"#FDBA74":"#fff";g.fillRect(gx+14+c*cell,gy+14+r*cell,cell-4,cell-4);
+          g.strokeStyle="#999";g.lineWidth=1.5;g.strokeRect(gx+14+c*cell,gy+14+r*cell,cell-4,cell-4);
+        }
+        dtxt(stage===3?("Table: "+pickC+" × "+pickR):"Insert Table",gx+14,gy+rows2*cell+52,32,"#333","left","bold");
+        if(stage===3)target={x:gx+14+Math.max(0,pickC-0.5)*cell,y:gy+14+Math.max(0,pickR-0.5)*cell};
+      }
+      if(stage===3&&act>0.9)drawTable(pg,4,3,(act-0.9)/0.1,0);
+    }
+    else{ /* ৪ টাইপিং, ৫ কুইজ, ৬ মনে রাখুন */
+      dtxt("আমার প্রথম ডকুমেন্ট",pg.x+pg.w*0.07,pg.y+pg.h*0.09,46,"#222","left","bold");
+      const tb=drawTable(pg,4,3,1,stage===4?act:1);
+      target={x:tb.x+tb.cw*(0.5+Math.floor(act*3.99)%4),y:tb.y+tb.ch*(0.5+Math.min(2,Math.floor(act*3)))};
+      if(stage>=5)target={x:pg.x+pg.w*0.5,y:pg.y+pg.h*0.82};
+    }
+  }
+  else if(key==="word-intro"||key==="excel-intro"||key==="ppt"){
+    const appName=appKey==="word"?"Word":appKey==="excel"?"Excel":"PowerPoint";
+    if(stage===1){const r=startMenu(appName,act);target=r?center(r):{x:SW*0.5,y:docY+docH*0.4};}
+    else if(stage===2){const r=blankPicker(appName);target=center(r);}
+    else if(appKey==="ppt"){
+      g.fillStyle="#EDEDED";g.fillRect(0,docY,SW,docH);
+      const slides=stage>=4&&act>0.4?2:1;
+      for(let i=0;i<slides;i++){
+        const sx=SW*0.03,sy=docY+30+i*(docH*0.3),sw2=SW*0.17,sh2=docH*0.26;
+        g.fillStyle="#fff";g.fillRect(sx,sy,sw2,sh2);
+        g.strokeStyle=i===slides-1?"#C43E1C":"#BBB";g.lineWidth=i===slides-1?5:2;
+        g.strokeRect(sx,sy,sw2,sh2);dtxt(String(i+1),sx+16,sy+24,26,"#666");
+      }
+      const mx=SW*0.24,my=docY+docH*0.07,mw=SW*0.71,mh=docH*0.84;
+      g.save();g.shadowColor="rgba(0,0,0,.3)";g.shadowBlur=20;
+      g.fillStyle="#fff";g.fillRect(mx,my,mw,mh);g.restore();
+      if(slides===1){
+        const title=stage===3?typeSlice("আমার প্রথম স্লাইড",act):(stage>3?"আমার প্রথম স্লাইড":"");
+        if(stage>=3){dtxt(title,mx+mw/2,my+mh*0.34,Math.min(84,mw*0.07),"#C43E1C","center","bold");
+          if(stage===3)caret(mx+mw/2+g.measureText(title).width/2+8,my+mh*0.34,t);
+          dtxt("নিজের নাম লিখুন",mx+mw/2,my+mh*0.55,40,"#888","center");}
+        else dtxt("Click to add title",mx+mw/2,my+mh*0.4,52,"#AAA","center");
+        target={x:mx+mw/2,y:my+mh*0.34};
+      }else{
+        dtxt("Click to add title",mx+mw/2,my+mh*0.4,52,"#AAA","center");
+        dtxt("নতুন স্লাইড তৈরি! 🎉",mx+mw/2,my+mh*0.68,48,"#15803d","center","bold");
+        target={x:SW*0.11,y:docY+30+docH*0.3+docH*0.13};
+      }
+      if(stage===4&&act<0.45)keyboardOverlay(act>0.1?["Ctrl","M"]:["Ctrl"],undefined);
+    }
+    else if(appKey==="excel"){
+      const vals={};
+      if(stage>=3)vals["2,1"]=50;
+      const gr=excelGrid({sel:stage>=3?"B3":"A1",selCell:stage>=3?[1,2]:[0,0],values:vals,
+        formula:stage===3?typeSlice("50",act):""});
+      target=center(gr.cell(1,2));
+      if(stage===4){const r=saveDialog("আমার হিসাব",act);target=center(r);}
+      if(stage===0)target={x:SW*0.4,y:docY+docH*0.4};
+    }
+    else{ /* word intro typing/save */
+      const pg=wordPage();
+      if(stage>=3){
+        const line=stage===3?typeSlice("আসসালামু আলাইকুম, আমার নাম আবু তাহের।",act)
+                             :"আসসালামু আলাইকুম, আমার নাম আবু তাহের।";
+        dtxt(line,pg.x+pg.w*0.07,pg.y+pg.h*0.14,44,"#222");
+        if(stage===3)caret(pg.x+pg.w*0.07+g.measureText(line).width+6,pg.y+pg.h*0.14,t);
+        target={x:pg.x+pg.w*0.4,y:pg.y+pg.h*0.14};
+      }else target={x:pg.x+pg.w*0.3,y:pg.y+pg.h*0.25};
+      if(stage===4){const r=saveDialog("আমার লেখা",act);target=center(r);}
+    }
+  }
+  else if(key==="excel-sum"){
+    const nums=[10,20,30,40],vals={};
+    const shown=stage===0?0:stage===1?Math.floor(act*4.99):4;
+    for(let i=0;i<Math.min(4,shown);i++)vals[i+",0"]=nums[i];
+    let formula="",sel="A1",selCell=[0,0];
+    if(stage===2){sel="A5";selCell=[0,4];}
+    if(stage===3){sel="A5";selCell=[0,4];formula=typeSlice("=SUM(",act);}
+    if(stage===4){sel="A5";selCell=[0,4];formula=act>0.75?"=SUM(A1:A4)":"=SUM(";}
+    if(stage>=5){sel="A5";selCell=[0,4];formula="=SUM(A1:A4)";vals["4,0"]=100;}
+    const gr=excelGrid({sel:sel,selCell:selCell,values:vals,formula:formula,
+      range:stage===4&&act>0.25});
+    if(stage===1)target=center(gr.cell(0,Math.min(3,shown)));
+    else if(stage>=2)target=center(gr.cell(0,4));
+    if(stage>=5){const c=gr.cell(0,4);
+      g.fillStyle="rgba(249,115,22,.25)";g.fillRect(c.x,c.y,c.w,c.h);
+      dtxt("উত্তর: ১০০ ✓",c.x+c.w+30,c.y+c.h/2,44,"#15803d","left","bold");}
+  }
+  else if(key==="file"){
+    g.fillStyle="#fff";g.fillRect(0,docY,SW,docH);
+    if(stage<=1){
+      dtxt("🏠  >  Documents",36,docY+52,34,"#555","left","bold");
+      const items=[["📁","আমার ছবি"],["📁","অফিসের কাজ"],["📁","গান"],["📄","নোট.txt"],["🖼","পরিবার.jpg"]];
+      items.forEach((it,i)=>{
+        const ix=SW*0.06+i*SW*0.18,iy=docY+docH*0.22,iw=SW*0.15,ih=docH*0.34;
+        if(i===1&&(stage===1)){g.fillStyle="#E3EEF9";rr(ix-8,iy-8,iw+16,ih+16,14);g.fill();
+          g.strokeStyle="#2E6DA4";g.lineWidth=4;rr(ix-8,iy-8,iw+16,ih+16,14);g.stroke();}
+        dtxt(it[0],ix+iw/2,iy+ih*0.38,Math.min(150,iw*0.62),"#E8A317","center");
+        dtxt(it[1],ix+iw/2,iy+ih*0.82,32,"#222","center","bold");
+        if(i===1)target={x:ix+iw/2,y:iy+ih*0.4};
+      });
+      if(stage===0)target={x:SW*0.45,y:docY+docH*0.6};
+    }else{
+      dtxt("🏠  >  Documents  >  অফিসের কাজ",36,docY+52,34,"#555","left","bold");
+      const items=[["📄","চিঠি.docx"],["📊","হিসাব.xlsx"],["📄","রিপোর্ট.docx"]];
+      items.forEach((it,i)=>{
+        const ix=SW*0.08+i*SW*0.2,iy=docY+docH*0.2,iw=SW*0.16,ih=docH*0.32;
+        if(i===0&&stage===2){g.fillStyle="#E3EEF9";rr(ix-8,iy-8,iw+16,ih+16,14);g.fill();}
+        dtxt(it[0],ix+iw/2,iy+ih*0.38,Math.min(140,iw*0.6),"#2B579A","center");
+        dtxt(it[1],ix+iw/2,iy+ih*0.82,32,"#222","center","bold");
+        if(i===0)target={x:ix+iw/2,y:iy+ih*0.4};
+      });
+      if(stage>=3){ /* খোলা ফাইলের জানালা */
+        const wx=SW*0.3,wy=docY+docH*0.3,ww=SW*0.5,wh=docH*0.6;
+        g.save();g.shadowColor="rgba(0,0,0,.45)";g.shadowBlur=28;
+        g.fillStyle="#fff";rr(wx,wy,ww,wh,12);g.fill();g.restore();
+        g.fillStyle="#2B579A";rr(wx,wy,ww,64,12);g.fill();g.fillRect(wx,wy+34,ww,30);
+        dtxt("চিঠি.docx - Word",wx+24,wy+32,32,"#fff","left","bold");
+        dtxt("আসসালামু আলাইকুম,",wx+40,wy+130,40,"#222");
+        dtxt("ফাইলটা খুলে গেছে! ✓",wx+40,wy+205,40,"#15803d","left","bold");
+        target={x:wx+ww/2,y:wy+wh*0.6};
+      }
+    }
+  }
+  else if(key==="keyboard"){
+    g.fillStyle="#1F2937";g.fillRect(0,docY,SW,docH);
+    let press=[],typed="";
+    if(stage===1){press=[["A","S","D","F"][Math.floor(act*4)%4]];typed=typeSlice("asdf",act);}
+    if(stage===2){press=["Space"];typed="আমার নাম";}
+    if(stage===3){press=["Enter"];typed="প্রথম লাইন ↵";}
+    if(stage===4){press=["⌫"];typed="ভুল মুছে গেল";}
+    if(stage>=5){typed="রোজ অনুশীলন করুন";}
+    const rects=keyboardOverlay(press,typed);
+    const k=press[0];if(k&&rects[k])target=center(rects[k]);
+  }
+  else if(key==="computer"){
+    if(stage===0){
+      g.fillStyle="#111";g.fillRect(0,docY,SW,docH);
+      const cx2=SW/2,cy2=docY+docH*0.45,r=Math.min(SW,docH)*0.14;
+      g.strokeStyle=act>0.3?"#4ADE80":"#888";g.lineWidth=16;
+      g.beginPath();g.arc(cx2,cy2,r,Math.PI*0.35,Math.PI*1.65);g.stroke();
+      g.beginPath();g.moveTo(cx2,cy2-r*1.25);g.lineTo(cx2,cy2-r*0.25);g.stroke();
+      dtxt("পাওয়ার বাটনে চাপুন",cx2,cy2+r+90,46,"#fff","center","bold");
+      target={x:cx2,y:cy2};
+    }else if(stage===1){
+      g.fillStyle="#0B3D66";g.fillRect(0,docY,SW,docH);
+      dtxt("⊞",SW/2,docY+docH*0.36,190,"#4FC3F7","center");
+      dtxt("Windows চালু হচ্ছে…",SW/2,docY+docH*0.58,50,"#fff","center","bold");
+      for(let i=0;i<8;i++){const a=t*2.4+i*Math.PI/4;
+        g.fillStyle="rgba(255,255,255,"+(0.25+0.75*((i/8+t)%1))+")";
+        g.beginPath();g.arc(SW/2+Math.cos(a)*70,docY+docH*0.72+Math.sin(a)*70,13,0,7);g.fill();}
+      target={x:SW/2,y:docY+docH*0.72};
+    }else{
+      g.fillStyle="#2E6DA4";g.fillRect(0,docY,SW,docH);
+      const icons=[["🗑","Recycle"],["🌐","Chrome"],["📁","Folder"],["📄","Word"],["📊","Excel"],["🎬","PowerPoint"]];
+      icons.forEach((it,i)=>{
+        const ix=90+(i%2)*230,iy=docY+90+Math.floor(i/2)*docH*0.27;
+        dtxt(it[0],ix,iy,84,"#fff","center");dtxt(it[1],ix,iy+66,28,"#fff","center","bold");
+      });
+      dtxt("কম্পিউটার তৈরি! ✓",SW*0.62,docY+docH*0.45,64,"#fff","center","bold");
+      target={x:SW*0.62,y:docY+docH*0.6};
+    }
+  }
+  else if(key==="shortcut"){
+    const pg=wordPage();
+    const m=(scene.big+" "+scene.heading).match(/Ctrl\+([A-Z])/i);
+    const letter=m?m[1].toUpperCase():"C";
+    const line="Office University-তে সবাইকে স্বাগতম";
+    const lx=pg.x+pg.w*0.07,ly=pg.y+pg.h*0.16;
+    g.font="bold 46px \"Noto Sans Bengali\",sans-serif";
+    const lw=g.measureText(line).width;
+    if(stage===0||letter==="C"||letter==="X"||letter==="A"){
+      g.fillStyle="rgba(46,109,164,.35)";g.fillRect(lx-8,ly-36,lw+16,72);
+    }
+    const gone=(letter==="X"&&stage>=2);
+    if(!gone)dtxt(line,lx,ly,46,"#222","left","bold");
+    if(letter==="V"&&stage>=1)dtxt(line,lx,ly+110,46,"#15803d","left","bold");
+    if(letter==="B"&&stage>=1){g.fillStyle="rgba(249,115,22,.3)";g.fillRect(lx-8,ly-36,lw+16,72);}
+    if(letter==="S"&&stage>=1)dtxt("💾 সেভ হয়ে গেছে ✓",lx,ly+120,46,"#15803d","left","bold");
+    if(letter==="P"&&stage>=1)dtxt("🖨 Print জানালা খুলেছে",lx,ly+120,46,"#2B579A","left","bold");
+    if(letter==="Z"&&stage>=1)dtxt("↩ ভুলটা ফিরে গেছে ✓",lx,ly+120,46,"#15803d","left","bold");
+    if(stage===1){
+      const rects=keyboardOverlay(act>0.15?["Ctrl",letter]:["Ctrl"],undefined);
+      if(rects[letter])target=center(rects[letter]);
+    }else target={x:lx+lw/2,y:ly};
+  }
+  else{ /* generic: Word স্ক্রিনে কার্সর + টাইপিং */
+    const pg=wordPage();
+    const head=scene.big||scene.heading||"আজকের ক্লাস";
+    if(stage===0){dtxt(head,pg.x+pg.w/2,pg.y+pg.h*0.3,64,"#2B579A","center","bold");
+      target={x:pg.x+pg.w/2,y:pg.y+pg.h*0.45};}
+    else if(stage===1){
+      if(tabRects.Insert)target=center(tabRects.Insert);
+      dtxt(head,pg.x+pg.w*0.07,pg.y+pg.h*0.12,48,"#222","left","bold");
+    }else{
+      dtxt(head,pg.x+pg.w*0.07,pg.y+pg.h*0.12,48,"#222","left","bold");
+      const line=typeSlice(scene.caption||head,act);
+      dtxt(line,pg.x+pg.w*0.07,pg.y+pg.h*0.3,42,"#333");
+      target={x:pg.x+pg.w*0.45,y:pg.y+pg.h*0.3};
+    }
+  }
+
+  /* কুইজ / মনে রাখুন ওভারলে */
+  if(scene.type==="quiz"){
+    const bx=SW*0.86,by=docY+docH*0.2;
+    g.save();g.fillStyle="#fff";g.strokeStyle="#22252A";g.lineWidth=5;
+    g.beginPath();g.ellipse(bx,by,95,80,0,0,7);g.fill();g.stroke();
+    dtxt("?",bx,by+4+Math.sin(t*3)*6,110,"#F97316","center","bold");g.restore();
+  }
+  if(scene.type==="talk"){
+    const bx=SW*0.87,by=docY+docH*0.18;
+    g.fillStyle="#15803d";g.beginPath();g.arc(bx,by,72,0,7);g.fill();
+    dtxt("✓",bx,by+4,96,"#fff","center","bold");
+  }
+  /* শিরোনাম চিপ */
+  if(scene.heading){
+    g.font="bold 36px \"Noto Sans Bengali\",sans-serif";
+    const hw=g.measureText(scene.heading).width+56;
+    g.fillStyle="rgba(34,37,42,.88)";rr(24,docY+18,hw,64,32);g.fill();
+    dtxt(scene.heading,24+hw/2,docY+50,36,"#fff","center","bold");
+  }
+  /* কার্সর যাত্রা: মাঝখান থেকে লক্ষ্যে মসৃণভাবে, তারপর ক্লিকের ঢেউ */
+  const start={x:SW*0.5,y:docY+docH*0.55},mv=ease(p/0.4);
+  const cxp=start.x+(target.x-start.x)*mv, cyp=start.y+(target.y-start.y)*mv;
+  drawCursor(cxp,cyp,clickP);
+  /* সিমুলেশন নোট + লোগো */
+  dtxt("সিমুলেশন ডেমো",SW-24,SH-24,24,"rgba(0,0,0,.45)","right");
+  if(logoReady){const s=76;g.save();g.globalAlpha=0.95;g.fillStyle="#fff";
+    rr(SW-s-20,SH-statusH-s-16,s+12,s+12,16);g.fill();
+    g.drawImage(logo,SW-s-14,SH-statusH-s-10,s,s);g.restore();}
+  /* সাবটাইটেল ব্যান্ড */
+  g.fillStyle="#22252A";g.fillRect(0,SH,SW,capH);
+  g.fillStyle="#F97316";g.fillRect(0,SH,SW,6);
+  if(scene.caption){
+    const f=fitText(scene.caption,SW-120,orient==="land"?52:54,"bold",2);
+    let y=SH+capH/2-(f.lines.length-1)*f.size*0.65;
+    g.fillStyle="#fff";g.textAlign="center";g.textBaseline="middle";
+    for(const l of f.lines){g.fillText(l,SW/2,y);y+=f.size*1.3;}
+  }
+}
+function drawTitleScene(scene,t){
+  drawBg(t);
+  const capH=orient==="land"?140:190,SH=H-capH;
+  if(logoReady){const s=orient==="land"?340:420;
+    g.drawImage(logo,W/2-s/2,SH*0.1,s,s);}
+  dtxt(scene.heading||"",W/2,SH*0.62,orient==="land"?96:88,"#22252A","center","bold");
+  dtxt(scene.big||"",W/2,SH*0.74,orient==="land"?72:66,"#F97316","center","bold");
+  g.fillStyle="#22252A";g.fillRect(0,SH,W,capH);
+  g.fillStyle="#F97316";g.fillRect(0,SH,W,6);
+  if(scene.caption)dtxt(scene.caption,W/2,SH+capH/2,50,"#fff","center","bold");
+}
+
 function drawEnd(local,t){
   drawBg(t);
   const cx=W/2;
@@ -350,8 +892,6 @@ function drawEnd(local,t){
   g.fillStyle="#fff";g.font="bold 58px \"Noto Sans Bengali\",sans-serif";
   g.fillText("Subscribe করুন",cx,by+bh/2+2);
   g.restore();
-  const th=orient==="land"?{cx:300,ground:1030,s:1.25}:{cx:250,ground:1860,s:1.05};
-  drawTeacher(th.cx,th.ground,th.s,"wave",t);
   drawWatermark();
 }
 function drawAt(t){
@@ -361,13 +901,12 @@ function drawAt(t){
   let acc=0,i=0;
   while(i<scenes.length-1&&t>=acc+tl.durs[i]){acc+=tl.durs[i];i++;}
   const scene=scenes[i],local=t-acc;
-  drawBg(t);
-  drawBoard(scene,local,t);
-  const L=layout();
-  const head=drawTeacher(L.teacher.cx,L.teacher.ground,L.teacher.s,MODES[scene.type]||"wave",t);
-  drawBubble(scene,head,t);
-  drawCaption(scene.caption);
-  drawWatermark();
+  if(scene.demo&&scene.demo.indexOf("title")===0)drawTitleScene(scene,t);
+  else if(scene.demo)drawDemoScene(scene,local,tl.durs[i],t);
+  else{drawBg(t);drawBoard(scene,local,t);
+    const L=layout();
+    const head=drawTeacher(L.teacher.cx,L.teacher.ground,L.teacher.s,MODES[scene.type]||"wave",t);
+    drawBubble(scene,head,t);drawCaption(scene.caption);drawWatermark();}
   // দৃশ্যের অগ্রগতি দাগ
   g.fillStyle="rgba(34,37,42,0.15)";g.fillRect(40,H-16,W-80,7);
   g.fillStyle="#F97316";g.fillRect(40,H-16,(W-80)*clamp01(t/tl.total),7);
@@ -706,7 +1245,7 @@ $("exportBtn").onclick=async()=>{
 
 /* ---------- প্রম্পট থেকে A to Z: বিষয় বুঝে স্ক্রিপ্ট+দৃশ্য নিজে বানানো ---------- */
 const TOPICS=[
-{keys:["টেবিল","table"],title:"Word-এ টেবিল বানানো",scenes:[
+{keys:["টেবিল","table"],title:"Word-এ টেবিল বানানো",demo:"word-table",scenes:[
 ["step","আজকের ক্লাস","Word-এ টেবিল বানানো","আজ শিখব Microsoft Word-এ সুন্দর টেবিল বানানো"],
 ["step","ধাপ ১","Insert মেনুতে যান","Word খুলে উপরের Insert মেনুতে ক্লিক করুন"],
 ["step","ধাপ ২","Table বাটনে ক্লিক","Table বাটনে ক্লিক করলে ছোট ছক আসবে"],
@@ -714,7 +1253,7 @@ const TOPICS=[
 ["step","ধাপ ৪","লেখা বসান","প্রতিটা ঘরে ক্লিক করে নিজের লেখা লিখুন"],
 ["quiz","কুইজ","টেবিল কোথা থেকে আসে?","Insert মেনু, নাকি Home মেনু — ভেবে বলো!"],
 ["talk","মনে রাখুন","Insert → Table","এই দুই ক্লিকেই টেবিল তৈরি, প্রতিদিন অনুশীলন করুন"]]},
-{keys:["যোগ","sum","ফর্মুলা","formula"],title:"Excel-এ যোগ করার ফর্মুলা",scenes:[
+{keys:["যোগ","sum","ফর্মুলা","formula"],title:"Excel-এ যোগ করার ফর্মুলা",demo:"excel-sum",scenes:[
 ["step","আজকের ক্লাস","Excel-এ যোগ করা","আজ শিখব Excel-এ ফর্মুলা দিয়ে যোগ করা"],
 ["step","ধাপ ১","সংখ্যা লিখুন","পাশাপাশি ঘরে সংখ্যাগুলো লিখুন"],
 ["step","ধাপ ২","খালি ঘরে যান","যেখানে উত্তর চান সেই ঘরে ক্লিক করুন"],
@@ -722,7 +1261,7 @@ const TOPICS=[
 ["step","ধাপ ৪","ঘরগুলো বাছুন","মাউস টেনে সংখ্যার ঘরগুলো বাছুন, তারপর Enter"],
 ["quiz","কুইজ","ফর্মুলা কী দিয়ে শুরু?","সমান চিহ্ন দিয়ে, নাকি প্লাস দিয়ে?"],
 ["talk","মনে রাখুন","=SUM মানেই যোগ","একবার শিখলে হাজার সংখ্যাও এক ক্লিকে যোগ হবে"]]},
-{keys:["স্লাইড","slide","powerpoint","পাওয়ারপয়েন্ট"],title:"PowerPoint-এ স্লাইড বানানো",scenes:[
+{keys:["স্লাইড","slide","powerpoint","পাওয়ারপয়েন্ট"],title:"PowerPoint-এ স্লাইড বানানো",demo:"ppt",scenes:[
 ["step","আজকের ক্লাস","PowerPoint স্লাইড","আজ শিখব PowerPoint-এ প্রথম স্লাইড বানানো"],
 ["step","ধাপ ১","PowerPoint খুলুন","Start মেনুতে PowerPoint লিখে Enter চাপুন"],
 ["step","ধাপ ২","Blank Presentation","Blank Presentation বেছে নিন"],
@@ -730,7 +1269,7 @@ const TOPICS=[
 ["step","ধাপ ৪","নতুন স্লাইড","Ctrl+M চাপলেই নতুন স্লাইড আসবে"],
 ["quiz","কুইজ","নতুন স্লাইডের শর্টকাট?","Ctrl+M, নাকি Ctrl+N — কোনটা?"],
 ["talk","মনে রাখুন","এক স্লাইড, এক কথা","প্রতি স্লাইডে একটা বিষয় রাখলেই প্রেজেন্টেশন সুন্দর হয়"]]},
-{keys:["word","ওয়ার্ড"],title:"Microsoft Word পরিচিতি",scenes:[
+{keys:["word","ওয়ার্ড"],title:"Microsoft Word পরিচিতি",demo:"word-intro",scenes:[
 ["step","আজকের ক্লাস","Microsoft Word পরিচিতি","আজ আমরা Word-এর প্রথম পরিচিতি নেব"],
 ["step","ধাপ ১","Word খুলুন","Start মেনুতে Word লিখে Enter চাপুন"],
 ["step","ধাপ ২","Blank Document","Blank Document বেছে নিলে সাদা পেজ আসবে"],
@@ -738,7 +1277,7 @@ const TOPICS=[
 ["step","ধাপ ৪","সেভ করুন","Ctrl+S চেপে ফাইলের নাম দিয়ে সেভ করুন"],
 ["quiz","কুইজ","সেভের শর্টকাট কোনটা?","Ctrl+S, নাকি Ctrl+P — ভেবে বলো!"],
 ["talk","মনে রাখুন","প্রতিদিন একটু অনুশীলন","তাহলেই কম্পিউটার শেখা সহজ হবে"]]},
-{keys:["excel","এক্সেল"],title:"Microsoft Excel পরিচিতি",scenes:[
+{keys:["excel","এক্সেল"],title:"Microsoft Excel পরিচিতি",demo:"excel-intro",scenes:[
 ["step","আজকের ক্লাস","Microsoft Excel পরিচিতি","আজ আমরা Excel-এর প্রথম পরিচিতি নেব"],
 ["step","ধাপ ১","Excel খুলুন","Start মেনুতে Excel লিখে Enter চাপুন"],
 ["step","ধাপ ২","ঘর চিনুন","ছোট ছোট ঘরগুলোকে বলে সেল"],
@@ -746,14 +1285,14 @@ const TOPICS=[
 ["step","ধাপ ৪","সেভ করুন","Ctrl+S চেপে ফাইল সেভ করুন"],
 ["quiz","কুইজ","Excel-এর ঘরকে কী বলে?","সেল, নাকি বক্স — কোনটা ঠিক?"],
 ["talk","মনে রাখুন","হিসাব মানেই Excel","যোগ-বিয়োগ থেকে বড় হিসাব, সব Excel-এ হয়"]]},
-{keys:["ফাইল","ফোল্ডার","file","folder"],title:"File ও Folder খোলার নিয়ম",scenes:[
+{keys:["ফাইল","ফোল্ডার","file","folder"],title:"File ও Folder খোলার নিয়ম",demo:"file",scenes:[
 ["step","আজকের ক্লাস","File ও Folder","আজ শিখব File আর Folder খোলার নিয়ম"],
 ["step","ধাপ ১","Folder চিনুন","হলুদ খামের মতো আইকনটাই Folder"],
 ["step","ধাপ ২","ডাবল ক্লিক","Folder-এ দুইবার ক্লিক করলেই খুলবে"],
 ["step","ধাপ ৩","File খুলুন","ভেতরের File-এও ডাবল ক্লিক করুন"],
 ["quiz","কুইজ","খুলতে কয় ক্লিক?","এক ক্লিক, নাকি ডাবল ক্লিক?"],
 ["talk","মনে রাখুন","Folder মানে আলমারি","File গুছিয়ে রাখার জায়গাই Folder"]]},
-{keys:["টাইপিং","typing","কীবোর্ড","keyboard"],title:"কীবোর্ড চেনা ও টাইপিং",scenes:[
+{keys:["টাইপিং","typing","কীবোর্ড","keyboard"],title:"কীবোর্ড চেনা ও টাইপিং",demo:"keyboard",scenes:[
 ["step","আজকের ক্লাস","কীবোর্ড চেনা","আজ চিনব কীবোর্ডের প্রধান বাটনগুলো"],
 ["step","ধাপ ১","অক্ষরের বাটন","মাঝখানের বাটনগুলো দিয়ে অক্ষর লেখা হয়"],
 ["step","ধাপ ২","Spacebar","সবচেয়ে লম্বা বাটনটা দিয়ে ফাঁক দেওয়া হয়"],
@@ -761,7 +1300,7 @@ const TOPICS=[
 ["step","ধাপ ৪","Backspace","ভুল অক্ষর মুছতে Backspace"],
 ["quiz","কুইজ","ফাঁক দিতে কোন বাটন?","Spacebar, নাকি Enter?"],
 ["talk","মনে রাখুন","রোজ ১০ মিনিট টাইপিং","তাহলেই গতি বাড়বে চোখে পড়ার মতো"]]},
-{keys:["কম্পিউটার","computer","চালু"],title:"কম্পিউটার চালু করা",scenes:[
+{keys:["কম্পিউটার","computer","চালু"],title:"কম্পিউটার চালু করা",demo:"computer",scenes:[
 ["step","আজকের ক্লাস","কম্পিউটার চালু করা","আজ শিখব কম্পিউটার চালু করার নিয়ম"],
 ["step","ধাপ ১","পাওয়ার বাটন","কম্পিউটারের পাওয়ার বাটনে একবার চাপুন"],
 ["step","ধাপ ২","অপেক্ষা করুন","Windows আসা পর্যন্ত একটু অপেক্ষা করুন"],
@@ -786,18 +1325,18 @@ function buildScenesFromPrompt(raw){
   const p=raw.trim(),low=p.toLowerCase();
   const isShort=/shorts?|খাড়া|পোর্ট্রেট|portrait|reel|রিল/.test(low);
   const salam=["title","আসসালামু আলাইকুম","সবাই কেমন আছো","Office University-তে সবাইকে স্বাগতম"];
-  let body=null,title="";
+  let body=null,title="",demoKey="generic";
   const scKey=Object.keys(SHORTCUTS).find(k=>low.includes(k));
   if(scKey||low.includes("শর্টকাট")||low.includes("shortcut")){
     const info=SHORTCUTS[scKey]||["শর্টকাট","কীবোর্ড শর্টকাট","শর্টকাট জানলে কাজ হয় দ্বিগুণ দ্রুত"];
-    title=info[0]+" শর্টকাট";
+    title=info[0]+" শর্টকাট";demoKey="shortcut";
     body=[["step","আজকের শর্টকাট",info[0],info[2]],
           ["step","কীভাবে করবেন",info[0]+" একসাথে চাপুন","দুইটা বাটন একসাথে চাপলেই কাজ হবে"],
           ["quiz","কুইজ",info[1]+" কোনটা দিয়ে?","মনে করে বলো তো!"],
           ["talk","মনে রাখুন",info[0]+" = "+info[1],"রোজ ব্যবহার করলেই মুখস্থ হয়ে যাবে"]];
   }else{
     const topic=TOPICS.find(t=>t.keys.some(k=>low.includes(k)));
-    if(topic){title=topic.title;body=topic.scenes;}
+    if(topic){title=topic.title;body=topic.scenes;demoKey=topic.demo||"generic";}
   }
   if(!body){
     title=cleanPrompt(p)||"আজকের ক্লাস";
@@ -812,11 +1351,11 @@ function buildScenesFromPrompt(raw){
     body.push(["quiz","কুইজ","আজ কী শিখলাম?","এক লাইনে মনে করে বলো তো!"]);
     body.push(["talk","মনে রাখুন","প্রতিদিন একটু অনুশীলন","তাহলেই কম্পিউটার শেখা সহজ হবে"]);
   }
-  let list=[salam].concat(body);
-  if(isShort&&list.length>6)list=list.slice(0,5).concat([list[list.length-1]]);
   const per=isShort?5:6;
-  return {title:title,isShort:isShort,
-    scenes:list.map(a=>({type:a[0],heading:a[1],big:a[2],caption:a[3],dur:per}))};
+  let list=[{type:salam[0],heading:salam[1],big:salam[2],caption:salam[3],dur:per,demo:"title:0"}]
+    .concat(body.map((a,i)=>({type:a[0],heading:a[1],big:a[2],caption:a[3],dur:per,demo:demoKey+":"+i})));
+  if(isShort&&list.length>6)list=list.slice(0,5).concat([list[list.length-1]]);
+  return {title:title,isShort:isShort,scenes:list};
 }
 document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
   $("promptText").value=c.textContent.trim();$("promptText").focus();
